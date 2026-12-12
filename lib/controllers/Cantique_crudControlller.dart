@@ -13,7 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/cantique_model.dart';
 import '../offline/offline_providers.dart';
-import '../repositories/cantique_repo.dart';
 import '../utils/providers.dart';
 
 
