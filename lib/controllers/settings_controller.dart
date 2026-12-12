@@ -1,5 +1,6 @@
 import 'package:cantique/utils/app_pref.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 final darkProvider = StateProvider((ref)=>false);
 final darkFutureProvider = FutureProvider((ref)=>SettingsController(ref).getIsDarkOrNot());
@@ -13,10 +14,10 @@ class SettingsController {
     String? content = await getPreference("dark");
     if(content==null || content.isEmpty){
       //It's light
-      ref.read(darkProvider.state).state = false;
+      ref.read(darkProvider.notifier).state = false;
       return false;
     }else{
-      ref.read(darkProvider.state).state = true;
+      ref.read(darkProvider.notifier).state = true;
       return true;
     }
   }

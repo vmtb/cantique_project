@@ -7,7 +7,7 @@ class AppStyles {
     return ThemeData(
       primarySwatch: isDarkTheme ? darkMainPrimaryColor : lightMainPrimaryColor,
 
-      backgroundColor: isDarkTheme ? Colors.white : primaryColor_,
+      useMaterial3: false,
 
       primaryColor: isDarkTheme ? Colors.black : Colors.white,
 
@@ -95,7 +95,7 @@ Color getPrimaryColor(BuildContext context) {
 }
 
 Color getBackCont(BuildContext context) {
-  return Theme.of(context).backgroundColor;
+  return Theme.of(context).brightness == Brightness.dark ? Colors.white : primaryColor_;
 }
 
 Color getScaffCont(BuildContext context) {

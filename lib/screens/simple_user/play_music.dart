@@ -1,3 +1,4 @@
+import 'package:cantique/spike/download_banner_spike.dart'; // MAQUETTE
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -64,11 +65,11 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
 
   Future setAudio() async {
     String url = widget.cantique.song_url;
-    await audiPlayer.setUrl(url, isLocal: !widget.cantique.song_url.contains("http"));
+    await audiPlayer.setSource(url.contains("http") ? UrlSource(url) : DeviceFileSource(url));
 
     audiPlayer.onPlayerStateChanged.listen((event) {
       setState(() {
-        isPlaying = event == PlayerState.PLAYING;
+        isPlaying = event == PlayerState.playing;
       });
     });
 
@@ -77,7 +78,7 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
         duration = event;
       });
     });
-    audiPlayer.onAudioPositionChanged.listen((event) {
+    audiPlayer.onPositionChanged.listen((event) {
       setState(() {
         position = event;
       });
@@ -243,6 +244,7 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
             if (widget.cantique.song_url.isNotEmpty)
               Column(
                 children: [
+                  const AudioOfflineBadgeSpike(), // MAQUETTE
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Row(
