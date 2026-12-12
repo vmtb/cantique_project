@@ -1,4 +1,4 @@
-import 'package:cantique/spike/download_banner_spike.dart'; // MAQUETTE
+import 'package:cantique/offline/download_banner.dart';
 import 'package:cantique/components/app_button.dart';
 import 'package:cantique/controllers/settings_controller.dart';
 import 'package:cantique/screens/simple_user/liste_abc_cantique.dart';
@@ -78,7 +78,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const DownloadBannerSpike(), // MAQUETTE
+              const DownloadBanner(),
               const SizedBox(
                 height: 50,
               ),
