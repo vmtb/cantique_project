@@ -27,6 +27,22 @@ final offlineProvider = Provider<OfflineService>((ref) {
 /// (`fromMap` ajoute toujours `Urls.IHOST` devant).
 bool cantiqueHasAudio(CantiqueModel c) => c.song_url != Urls.IHOST;
 
+/// Une réponse n'est acceptée que si c'est une liste non vide dont chaque entrée est un vrai cantique.
+bool isValidCantiqueList(dynamic body) {
+  if (body is! List || body.isEmpty) return false;
+  try {
+    for (final e in body) {
+      CantiqueModel.fromMap(Map<String, dynamic>.from(e as Map));
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+bool _isPermanentAudioError(Object error) =>
+    (error is DioException && error.response != null) || (error is InvalidAudioException && error.permanent);
+
 class OfflineService {
   OfflineService(this.ref);
 
@@ -48,13 +64,22 @@ class OfflineService {
     _downloader = AudioDownloader(
       dir: audioBase,
       host: Urls.IHOST,
-      fetch: (url, savePath) => audioDio.download(url, savePath),
+      isPermanent: _isPermanentAudioError,
+      fetch: (url, savePath) async {
+        final res = await audioDio.download(url, savePath);
+        checkDownloadedAudio(
+          contentType: res.headers.value('content-type'),
+          contentLength: int.tryParse(res.headers.value('content-length') ?? ''),
+          fileSize: File(savePath).lengthSync(),
+        );
+      },
       onStatus: (s) => ref.read(downloadStatusProvider.notifier).state = s,
     );
     _sync = CantiqueSync(
       store: CantiqueStore(
         dir: docs,
         loadBundled: () => rootBundle.loadString('assets/data/cantiques.json'),
+        validate: isValidCantiqueList,
       ),
       fetchRaw: () => ref.read(cantiqueRepo).getWhereRaw({"active": 1}),
       onRaw: (raw) {

@@ -4,10 +4,14 @@ import 'dart:io';
 /// Garde sur le téléphone la réponse JSON brute de l'API des cantiques.
 /// Lecture : fichier local s'il est lisible et valide, sinon copie intégrée à l'app.
 class CantiqueStore {
-  CantiqueStore({required this.dir, required this.loadBundled});
+  CantiqueStore({required this.dir, required this.loadBundled, bool Function(dynamic body)? validate})
+      : validate = validate ?? isValid;
 
   final Directory dir;
   final Future<String> Function() loadBundled;
+
+  /// Règle de validité appliquée à l'écriture comme à la lecture.
+  final bool Function(dynamic body) validate;
 
   File get _file => File('${dir.path}/cantiques.json');
 
@@ -21,7 +25,7 @@ class CantiqueStore {
   }
 
   Future<bool> saveIfValid(dynamic body) async {
-    if (!isValid(body)) return false;
+    if (!validate(body)) return false;
     final tmp = File('${_file.path}.tmp');
     await tmp.writeAsString(jsonEncode(body), flush: true);
     await tmp.rename(_file.path);
@@ -31,7 +35,7 @@ class CantiqueStore {
   Future<List<dynamic>?> _readValid(Future<String> Function() read) async {
     try {
       final decoded = jsonDecode(await read());
-      return isValid(decoded) ? decoded as List<dynamic> : null;
+      return validate(decoded) ? decoded as List<dynamic> : null;
     } catch (_) {
       return null;
     }

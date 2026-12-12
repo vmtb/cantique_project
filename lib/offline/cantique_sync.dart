@@ -17,15 +17,15 @@ class CantiqueSync {
     return _inFlight ??= _doSync().whenComplete(() => _inFlight = null);
   }
 
+  /// Ne lève jamais : réseau, disque plein ou erreur de traitement donnent `false`.
   Future<bool> _doSync() async {
-    dynamic body;
     try {
-      body = await fetchRaw();
+      final body = await fetchRaw();
+      if (!await store.saveIfValid(body)) return false;
+      onRaw(body as List<dynamic>);
+      return true;
     } catch (_) {
       return false;
     }
-    if (!await store.saveIfValid(body)) return false;
-    onRaw(body as List<dynamic>);
-    return true;
   }
 }

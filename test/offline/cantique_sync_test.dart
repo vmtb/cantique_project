@@ -78,4 +78,16 @@ void main() {
     await sync.sync();
     expect(calls, 2);
   });
+
+  test('storage error returns false instead of throwing', () async {
+    final broken = CantiqueStore(dir: Directory('${dir.path}/missing/dir'), loadBundled: () async => '[{"id":1}]');
+    final sync = CantiqueSync(store: broken, fetchRaw: () async => [{'id': 2}], onRaw: received.add);
+    expect(await sync.sync(), false);
+    expect(received, isEmpty);
+  });
+
+  test('onRaw error returns false instead of throwing', () async {
+    final sync = CantiqueSync(store: store, fetchRaw: () async => [{'id': 2}], onRaw: (_) => throw const FileSystemException('disk'));
+    expect(await sync.sync(), false);
+  });
 }

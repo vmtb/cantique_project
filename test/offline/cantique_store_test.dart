@@ -51,4 +51,31 @@ void main() {
     ]);
     expect(File('${dir.path}/cantiques.json.tmp').existsSync(), false);
   });
+
+  group('with a strict validator', () {
+    late CantiqueStore strict;
+    setUp(() {
+      strict = CantiqueStore(
+        dir: dir,
+        loadBundled: () async => '[{"id":1,"title":"t"}]',
+        validate: (b) => b is List && b.isNotEmpty && b.every((e) => e is Map && e['title'] is String),
+      );
+    });
+
+    test('rejects a non-empty list of malformed entries', () async {
+      expect(
+          await strict.saveIfValid([
+            {'id': 1}
+          ]),
+          false);
+      expect(File('${dir.path}/cantiques.json').existsSync(), false);
+    });
+
+    test('local file failing the validator falls back to bundled', () async {
+      File('${dir.path}/cantiques.json').writeAsStringSync('[{"id":2}]');
+      expect(await strict.load(), [
+        {'id': 1, 'title': 't'}
+      ]);
+    });
+  });
 }

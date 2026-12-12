@@ -89,8 +89,17 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
   Future setAudio() async {
     final offline = ref.read(offlineProvider);
     final cantique = widget.cantique;
-    if (!offline.hasAudio(cantique) || _audioLoadedFor == cantique.id) return;
+    if (_audioLoadedFor == cantique.id) return;
+    final switching = _audioLoadedFor != null;
     _audioLoadedFor = cantique.id;
+    if (switching) {
+      // Changement de cantique (suivant / précédent) : couper l'ancien audio et remettre le compteur à zéro.
+      position = Duration.zero;
+      duration = Duration.zero;
+      isPlaying = false;
+      await audiPlayer.stop();
+    }
+    if (!offline.hasAudio(cantique)) return;
     final local = offline.localAudioPath(cantique);
     if (local == null) offline.prioritize(cantique);
     await audiPlayer.setSource(local != null ? DeviceFileSource(local) : UrlSource(cantique.song_url));

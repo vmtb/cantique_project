@@ -19,6 +19,7 @@ void main() {
   late List<DownloadStatus> states;
   late List<String> fetched;
   late Set<String> failOnce;
+  late Set<String> failAlways;
   late AudioDownloader dl;
   Completer<void>? gate;
 
@@ -35,15 +36,18 @@ void main() {
     states = [];
     fetched = [];
     failOnce = {};
+    failAlways = {};
     gate = null;
     dl = AudioDownloader(
       dir: dir,
       host: host,
       retryDelay: const Duration(milliseconds: 10),
       onStatus: states.add,
+      isPermanent: (e) => e is StateError,
       fetch: (url, savePath) async {
         fetched.add(url);
         if (gate != null && fetched.length == 1) await gate!.future;
+        if (failAlways.contains(url)) throw StateError('404');
         if (failOnce.remove(url)) {
           File(savePath).writeAsStringSync('partial');
           throw Exception('offline');
@@ -120,5 +124,33 @@ void main() {
     dl.deleteOrphans(raw);
     final names = Directory('${dir.path}/audios').listSync().map((f) => f.uri.pathSegments.last).toList();
     expect(names, ['a.mp3']);
+  });
+
+  test('permanent failure skips the file and the rest still downloads', () async {
+    failAlways = {'${host}storage/a.mp3'};
+    dl.start(raw);
+    await pumpUntil(() => states.isNotEmpty && states.last.phase == DownloadPhase.idle && fetched.length >= 2);
+    await Future.delayed(const Duration(milliseconds: 50));
+    expect(audio('b.mp3').existsSync(), true);
+    expect(fetched.where((u) => u == '${host}storage/a.mp3').length, 1);
+    expect(states.any((s) => s.phase == DownloadPhase.paused), false);
+    expect(states.last, const DownloadStatus(1, 2, DownloadPhase.idle));
+  });
+
+  group('checkDownloadedAudio', () {
+    test('accepts audio with matching length', () {
+      checkDownloadedAudio(contentType: 'audio/mpeg', contentLength: 10, fileSize: 10);
+    });
+    test('accepts missing headers', () {
+      checkDownloadedAudio(contentType: null, contentLength: null, fileSize: 10);
+    });
+    test('rejects html as permanent', () {
+      expect(() => checkDownloadedAudio(contentType: 'text/html; charset=UTF-8', contentLength: 5, fileSize: 5),
+          throwsA(isA<InvalidAudioException>().having((e) => e.permanent, 'permanent', true)));
+    });
+    test('rejects truncated file as temporary', () {
+      expect(() => checkDownloadedAudio(contentType: 'audio/mpeg', contentLength: 100, fileSize: 40),
+          throwsA(isA<InvalidAudioException>().having((e) => e.permanent, 'permanent', false)));
+    });
   });
 }

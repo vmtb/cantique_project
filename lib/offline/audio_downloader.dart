@@ -26,6 +26,29 @@ class DownloadStatus {
 /// Nom du fichier local d'un audio : dernier segment du chemin serveur.
 String audioFileName(String serverPath) => serverPath.split('/').last;
 
+/// Fichier audio refusé après téléchargement. [permanent] : inutile de réessayer pendant cette session.
+class InvalidAudioException implements Exception {
+  final String reason;
+  final bool permanent;
+  InvalidAudioException(this.reason, {required this.permanent});
+
+  @override
+  String toString() => 'InvalidAudioException($reason, permanent: $permanent)';
+}
+
+/// Vérifie qu'un téléchargement est bien un audio complet (en-têtes absents : accepté).
+void checkDownloadedAudio({String? contentType, int? contentLength, required int fileSize}) {
+  if (contentType != null && !contentType.toLowerCase().startsWith('audio/') &&
+      !contentType.toLowerCase().startsWith('application/octet-stream')) {
+    throw InvalidAudioException('type $contentType', permanent: true);
+  }
+  if (contentLength != null && contentLength >= 0 && contentLength != fileSize) {
+    throw InvalidAudioException('taille $fileSize/$contentLength', permanent: false);
+  }
+}
+
+bool _never(Object error) => false;
+
 class _Job {
   final String name;
   final String url;
@@ -40,6 +63,7 @@ class AudioDownloader {
     required this.fetch,
     required this.onStatus,
     this.retryDelay = const Duration(seconds: 30),
+    this.isPermanent = _never,
   });
 
   final Directory dir;
@@ -47,6 +71,10 @@ class AudioDownloader {
   final Future<void> Function(String url, String savePath) fetch;
   final void Function(DownloadStatus) onStatus;
   final Duration retryDelay;
+
+  /// Erreur définitive (fichier absent du serveur, contenu invalide) : on passe au fichier suivant,
+  /// il sera retenté au prochain `start` (prochaine synchronisation). Sinon : pause, nouvel essai.
+  final bool Function(Object error) isPermanent;
 
   List<_Job> _queue = [];
   int _done = 0;
@@ -122,8 +150,12 @@ class AudioDownloader {
         _done++;
         _downloadedAny = true;
         if (_queue.isNotEmpty) _emit(DownloadPhase.downloading);
-      } catch (_) {
+      } catch (error) {
         if (part.existsSync()) part.deleteSync();
+        if (isPermanent(error)) {
+          _queue.removeWhere((j) => j.name == job.name);
+          continue;
+        }
         _running = false;
         if (_disposed) return;
         _emit(DownloadPhase.paused);
@@ -137,7 +169,8 @@ class AudioDownloader {
     }
     _running = false;
     if (!_disposed && _queue.isEmpty) {
-      _emit(_downloadedAny ? DownloadPhase.finished : DownloadPhase.idle);
+      final allLocal = _done >= _total;
+      _emit(_downloadedAny && allLocal ? DownloadPhase.finished : DownloadPhase.idle);
     }
   }
 

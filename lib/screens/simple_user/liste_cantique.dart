@@ -208,11 +208,15 @@ class _ListeCantiqueState extends ConsumerState<ListeCantique> {
       isLoading = true;
     });
 
-    await ref.read(CantiqueCrudController).geCantiques(waitForServer: true);
-    if (!mounted) return;
-    setState(() {
-      isLoading = false;
-    });
+    try {
+      await ref.read(CantiqueCrudController).geCantiques(waitForServer: true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
   }
 
 
