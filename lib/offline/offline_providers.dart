@@ -1,0 +1,108 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../controllers/Cantique_crudControlller.dart';
+import '../models/cantique_model.dart';
+import '../repositories/cantique_repo.dart';
+import '../utils/app_const.dart';
+import '../utils/app_func.dart';
+import 'audio_downloader.dart';
+import 'cantique_store.dart';
+import 'cantique_sync.dart';
+
+final downloadStatusProvider = StateProvider<DownloadStatus>((ref) => DownloadStatus.empty);
+
+final offlineProvider = Provider<OfflineService>((ref) {
+  final service = OfflineService(ref);
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+/// Un cantique a de l'audio si son chemin serveur n'est pas vide
+/// (`fromMap` ajoute toujours `Urls.IHOST` devant).
+bool cantiqueHasAudio(CantiqueModel c) => c.song_url != Urls.IHOST;
+
+class OfflineService {
+  OfflineService(this.ref);
+
+  final Ref ref;
+  Future<void>? _init;
+  CantiqueSync? _sync;
+  AudioDownloader? _downloader;
+
+  Future<void> _ensureInit() => _init ??= _doInit();
+
+  Future<void> _doInit() async {
+    final docs = await getApplicationDocumentsDirectory();
+    // iOS : le dossier cache n'est pas sauvegardé sur iCloud.
+    final audioBase = Platform.isIOS ? await getApplicationCacheDirectory() : docs;
+    final audioDio = Dio(BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 60),
+    ));
+    _downloader = AudioDownloader(
+      dir: audioBase,
+      host: Urls.IHOST,
+      fetch: (url, savePath) => audioDio.download(url, savePath),
+      onStatus: (s) => ref.read(downloadStatusProvider.notifier).state = s,
+    );
+    _sync = CantiqueSync(
+      store: CantiqueStore(
+        dir: docs,
+        loadBundled: () => rootBundle.loadString('assets/data/cantiques.json'),
+      ),
+      fetchRaw: () => ref.read(cantiqueRepo).getWhereRaw({"active": 1}),
+      onRaw: (raw) {
+        _publish(raw);
+        _downloader!.start(raw);
+        _downloader!.deleteOrphans(raw);
+      },
+    );
+  }
+
+  Future<void> ensureLoaded() async {
+    await _ensureInit();
+    if (ref.read(listCantiqueRepo).isNotEmpty) return;
+    final raw = await _sync!.loadLocal();
+    _publish(raw);
+    _downloader!.start(raw);
+  }
+
+  Future<bool> sync() async {
+    await _ensureInit();
+    return _sync!.sync();
+  }
+
+  bool hasAudio(CantiqueModel c) => cantiqueHasAudio(c);
+
+  String? localAudioPath(CantiqueModel c) {
+    final dl = _downloader;
+    if (dl == null || !hasAudio(c)) return null;
+    final name = audioFileName(c.song_url);
+    return dl.isLocal(name) ? dl.pathFor(name) : null;
+  }
+
+  void prioritize(CantiqueModel c) {
+    if (!hasAudio(c)) return;
+    _downloader?.prioritize(audioFileName(c.song_url));
+  }
+
+  void dispose() => _downloader?.dispose();
+
+  void _publish(List<dynamic> raw) {
+    final list = <CantiqueModel>[];
+    for (final e in raw) {
+      try {
+        list.add(CantiqueModel.fromMap(Map<String, dynamic>.from(e as Map)));
+      } catch (err) {
+        log("cantique ignoré (format invalide): $err");
+      }
+    }
+    ref.read(listCantiqueRepo.notifier).state = list;
+  }
+}

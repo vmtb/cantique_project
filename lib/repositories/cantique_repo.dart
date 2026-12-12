@@ -54,6 +54,12 @@ class CantiqueModelRepo {
     return result;
   }
 
+  /// Réponse brute du serveur (pour la copie hors connexion) : `null` si le statut n'est pas 200.
+  Future<dynamic> getWhereRaw(Map<String, dynamic> where) async {
+    final value = await ref.read(dio).post(url + Urls.WHERE_URL, data: FormData.fromMap(where));
+    return value.statusCode == 200 ? value.data : null;
+  }
+
   Future<FetchData> update(CantiqueModel cantiqueModel) async {
     log(cantiqueModel.toMap());
     FetchData result = FetchData(data: null, error: "");
