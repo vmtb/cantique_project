@@ -30,6 +30,7 @@ dependencies:
   audioplayers:
   dio:
   path_provider: ^2.0.2
+  share_plus: ^13.3.1
 
 
 

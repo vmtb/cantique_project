@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:dio/dio.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:cantique/components/app_text.dart';
 import 'package:cantique/controllers/Cantique_crudControlller.dart';
 import 'package:cantique/controllers/settings_controller.dart';
@@ -17,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../offline/audio_badge.dart';
 import '../../offline/audio_labels.dart';
 import '../../utils/couplet_labels.dart';
+import '../../utils/share_text.dart';
 import '../../offline/offline_providers.dart';
 
 
@@ -165,7 +167,13 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
               error: errorLoading,
               loading: loadingError),
           IconButton(
-            onPressed: (() {}),
+            tooltip: "Partager le texte",
+            onPressed: (() {
+              SharePlus.instance.share(ShareParams(
+                text: cantiqueShareText(widget.cantique),
+                subject: "Cantique ${widget.cantique.numero} – ${widget.cantique.title}",
+              ));
+            }),
             icon: const Icon(Icons.share),
           ),
         ],
