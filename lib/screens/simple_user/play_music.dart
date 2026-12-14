@@ -461,7 +461,7 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
                 onPressed: (() async {
                   StringData.addToFavorite = !isFavorite;
                   StringData.favoriteId = widget.cantique.id;
-                  ref.read(CantiqueCrudController).likeOrUnlikeCantique();
+                  await ref.read(CantiqueCrudController).likeOrUnlikeCantique();
                   checkMyFavorite();
                 }),
                 icon: Icon(

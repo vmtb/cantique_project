@@ -53,18 +53,21 @@ class _ListeLikedCantiqueState extends ConsumerState<ListeLikedCantique> {
 
                 if (datas.isEmpty) {
                   return const Center(
-                    child: Text("No data"),
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text("Aucun favori pour l'instant.\nAppuyez sur ♡ dans un cantique pour l'ajouter ici.",
+                          textAlign: TextAlign.center),
+                    ),
                   );
                 }
                 return ListView.separated(
                   itemBuilder: (context, index) {
                     return GestureDetector(
-                      onTap: () {
-                        navigateToNextPage(
-                            context,
-                            PlayMusics(
-                              cantique: datas[index],
-                            ));
+                      onTap: () async {
+                        await Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => PlayMusics(cantique: datas[index])));
+                        // Au retour : un favori a pu être retiré ou ajouté.
+                        if (mounted) getCantiqueFavList();
                       },
                       child: Container(
                         margin: EdgeInsets.symmetric(
