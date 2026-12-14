@@ -49,7 +49,8 @@ class _RechercheCantiqueState extends ConsumerState<RechercheCantique> {
         ),
         title: AppText(
           StringData.search,
-          color: getWhite(context),
+          // Blanc dans les deux thèmes : la barre est bleue (clair) ou gris foncé (sombre).
+          color: Colors.white,
           size: 18,
         ),
       ),

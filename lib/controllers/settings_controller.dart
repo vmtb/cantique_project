@@ -23,7 +23,7 @@ class SettingsController {
   }
 
   Future<bool> saveDark(bool isDark) async{
-    savePreference("dark", isDark?"yes":"");
+    await savePreference("dark", isDark?"yes":"");
     ref.refresh(darkFutureProvider);
     return true;
   }
