@@ -1,3 +1,4 @@
+import 'package:cantique/utils/sommaire.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -101,53 +102,11 @@ class CantiqueController {
   }
 
   Future<List<Map<String, List<CantiqueModel>>>> getAbcCantique() async {
-    List<Map<String, List<CantiqueModel>>> favoris = [];
-    int indix = 0;
-    List<String> liste = [
-      "A",
-      "B",
-      "C",
-      "D",
-      "E",
-      "F",
-      "G",
-      "H",
-      "I",
-      "J",
-      "K",
-      "L",
-      "M",
-      "N",
-      "O",
-      "P",
-      "Q",
-      "R",
-      "S",
-      "T",
-      "U",
-      "V",
-      "W",
-      "X",
-      "Y",
-      "Z"
-    ];
-    if(ref.read(listCantiqueRepo).isEmpty){
+    if (ref.read(listCantiqueRepo).isEmpty) {
       await geCantiques();
     }
-    for (String str in liste) {
-      List<CantiqueModel> cc = [];
-      for (CantiqueModel cantique in ref.read(listCantiqueRepo)) {
-        if (cantique.title.toUpperCase().startsWith(str)) {
-          cc.add(cantique);
-        }
-      }
-      if (cc.isNotEmpty) {
-        favoris.add({str: cc});
-      }
-      indix++;
-    }
-
-    return favoris;
+    // Lettres sans point souscrit ni apostrophe : « Ọdona » sous O, « 'Klunọ » sous K.
+    return buildSommaire(ref.read(listCantiqueRepo));
   }
 
   Future<void> delete(int id) async {
