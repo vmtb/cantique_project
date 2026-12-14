@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../utils/app_const.dart';
 import 'audio_downloader.dart';
+import 'audio_labels.dart';
 import 'offline_providers.dart';
 
 /// Bandeau de l'Accueil : avancement du téléchargement des audios pour l'écoute hors connexion.
@@ -53,7 +54,7 @@ class _DownloadBannerState extends ConsumerState<DownloadBanner> {
           const Icon(Icons.check_circle, color: Colors.green, size: 20),
           const SizedBox(width: 10),
           Expanded(
-            child: Text("Tous les cantiques sont disponibles hors connexion",
+            child: Text(bannerLabel(DownloadPhase.finished),
                 style: TextStyle(color: fg, fontWeight: FontWeight.w600)),
           ),
         ]);
@@ -67,9 +68,7 @@ class _DownloadBannerState extends ConsumerState<DownloadBanner> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                paused
-                    ? "Téléchargement en pause, reprendra avec Internet"
-                    : "Téléchargement des cantiques pour l'écoute hors connexion",
+                bannerLabel(status.phase),
                 style: TextStyle(color: fg, fontSize: 13),
               ),
             ),

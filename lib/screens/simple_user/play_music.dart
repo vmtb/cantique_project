@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:dio/dio.dart';
 import 'package:cantique/components/app_text.dart';
 import 'package:cantique/controllers/Cantique_crudControlller.dart';
 import 'package:cantique/controllers/settings_controller.dart';
@@ -14,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../offline/audio_badge.dart';
+import '../../offline/audio_labels.dart';
 import '../../offline/offline_providers.dart';
 
 import '../../models/couplet_model.dart';
@@ -36,6 +38,8 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
   Duration position = Duration.zero;
   final List<StreamSubscription> _audioSubs = [];
   int? _audioLoadedFor;
+  bool _sourceReady = false;
+  bool _sourceIsLocal = false;
 
   List<Couplet> listWithOUtRefrain = [];
   final TransformationController _controller1 = TransformationController();
@@ -99,10 +103,45 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
       isPlaying = false;
       await audiPlayer.stop();
     }
+    _sourceReady = false;
+    _sourceIsLocal = false;
     if (!offline.hasAudio(cantique)) return;
     final local = offline.localAudioPath(cantique);
     if (local == null) offline.prioritize(cantique);
-    await audiPlayer.setSource(local != null ? DeviceFileSource(local) : UrlSource(cantique.song_url));
+    try {
+      await audiPlayer.setSource(local != null ? DeviceFileSource(local) : UrlSource(cantique.song_url));
+      _sourceReady = true;
+      _sourceIsLocal = local != null;
+    } catch (e) {
+      // Sans Internet et sans fichier local : on réessaiera au moment d'appuyer sur lecture.
+      log("audio non chargé: $e");
+    }
+  }
+
+  /// Lecture : passe au fichier local s'il vient d'être téléchargé, sinon réessaie la source ;
+  /// prévient l'utilisateur si la musique n'est pas encore sur le téléphone et qu'il n'y a pas Internet.
+  Future<void> _play() async {
+    final local = ref.read(offlineProvider).localAudioPath(widget.cantique);
+    try {
+      if (local == null) {
+        // Le lecteur ne signale pas l'échec d'un flux sans Internet : on vérifie d'abord que le serveur répond.
+        await Dio(BaseOptions(connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 6)))
+            .head(widget.cantique.song_url);
+      }
+      if (local != null && !_sourceIsLocal) {
+        await audiPlayer.setSource(DeviceFileSource(local));
+        _sourceReady = true;
+        _sourceIsLocal = true;
+      } else if (!_sourceReady) {
+        await audiPlayer.setSource(UrlSource(widget.cantique.song_url));
+        _sourceReady = true;
+      }
+      await audiPlayer.resume();
+    } catch (e) {
+      _sourceReady = false;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(playUnavailableMessage)));
+    }
   }
 
   @override
@@ -294,7 +333,7 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
                       InkWell(
                         onTap: (() async {
                           if (!isPlaying) {
-                            await audiPlayer.resume();
+                            await _play();
                           }
                         }),
                         child: Container(
