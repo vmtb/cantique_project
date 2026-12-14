@@ -72,7 +72,7 @@ class _DownloadBannerState extends ConsumerState<DownloadBanner> {
                 style: TextStyle(color: fg, fontSize: 13),
               ),
             ),
-            Text("${status.done}/${status.total}", style: TextStyle(color: fg, fontWeight: FontWeight.bold)),
+            Text("${status.done}/${status.total} musiques", style: TextStyle(color: fg, fontWeight: FontWeight.bold)),
           ]),
           const SizedBox(height: 8),
           ClipRRect(

@@ -16,9 +16,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../offline/audio_badge.dart';
 import '../../offline/audio_labels.dart';
+import '../../utils/couplet_labels.dart';
 import '../../offline/offline_providers.dart';
 
-import '../../models/couplet_model.dart';
 
 class PlayMusics extends ConsumerStatefulWidget {
   PlayMusics({Key? key, required this.cantique}) : super(key: key);
@@ -41,7 +41,6 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
   bool _sourceReady = false;
   bool _sourceIsLocal = false;
 
-  List<Couplet> listWithOUtRefrain = [];
   final TransformationController _controller1 = TransformationController();
 
   @override
@@ -59,11 +58,6 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
   void initState() {
     super.initState();
 
-    try {
-      listWithOUtRefrain  =  widget.cantique.couplets!.where((e)=>e.refrain!=1).toList();
-    } catch (e) {
-      print(e);
-    }
     setDernierQuantique();
     checkMyFavorite();
 
@@ -270,9 +264,8 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
             ),
             ...List.generate(widget.cantique.couplets!.length, (index) {
               var couplet = widget.cantique.couplets![index];
-              int i = listWithOUtRefrain.indexOf(couplet)+1;
-
-              String key = couplet.refrain==1 ? "Refrain" : i.toString();
+              // Recalculé à chaque affichage : reste juste après « suivant » / « précédent ».
+              String key = coupletLabels(widget.cantique.couplets!)[index];
               String content = couplet.contenu;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
