@@ -1,5 +1,5 @@
+import 'package:cantique/utils/search.dart';
 import 'package:cantique/components/app_text.dart';
-import 'package:cantique/models/cantique.dart';
 import 'package:cantique/models/cantique_model.dart';
 import 'package:cantique/screens/simple_user/play_music.dart';
 import 'package:cantique/utils/app_const.dart';
@@ -99,7 +99,15 @@ class _ListeCantiqueState extends ConsumerState<ListeCantique> {
               child: ListView(
                 children: [
                   isLoading? const Center(child: CircularProgressIndicator()):
-                  ListOfResults(liste.isEmpty?all:liste),
+                  controller.text.trim().isEmpty
+                      ? ListOfResults(all)
+                      : liste.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text("Aucun cantique trouvé pour « ${controller.text.trim()} »",
+                                  textAlign: TextAlign.center),
+                            )
+                          : ListOfResults(liste),
                 ],
               ),
             ),
@@ -117,12 +125,7 @@ class _ListeCantiqueState extends ConsumerState<ListeCantique> {
       return;
     }
 
-    final suggestions = ref.read(listCantiqueRepo).where((cantique) {
-      final input = querry.trim().toLowerCase();
-      final cantiqueTitle = cantique.title.toLowerCase();
-      log(cantiqueTitle);
-      return cantiqueTitle.contains(input);
-    }).toList();
+    final suggestions = searchCantiques(ref.read(listCantiqueRepo), querry);
 
     setState(() {
       liste = suggestions;

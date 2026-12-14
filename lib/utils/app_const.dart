@@ -29,7 +29,7 @@ class StringData {
   static String cantique = "Cantiques";
   static String copyRight = "Copyright: πRC - 2022";
   static String titleListe = "Tous les Cantiques";
-  static String hintSearchByTitle = "Entrer le titre";
+  static String hintSearchByTitle = "Numéro, titre ou paroles";
   static String lyrics = "Lyrics";
   static String tableAlpha = "Table Alphabétique";
   static String rechercheCantique = "";

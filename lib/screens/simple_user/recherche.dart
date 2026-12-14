@@ -1,5 +1,4 @@
 import 'package:cantique/components/app_text.dart';
-import 'package:cantique/models/cantique.dart';
 import 'package:cantique/screens/simple_user/play_music.dart';
 import 'package:cantique/utils/app_const.dart';
 import 'package:cantique/utils/app_func.dart';
@@ -9,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../controllers/Cantique_crudControlller.dart';
+import '../../utils/search.dart';
 import '../../models/cantique_model.dart';
 
 class RechercheCantique extends ConsumerStatefulWidget {
@@ -92,7 +92,15 @@ class _RechercheCantiqueState extends ConsumerState<RechercheCantique> {
           ),
 
           isLoading? const CircularProgressIndicator():
-          ListOfResults(liste.isEmpty?ref.watch(listCantiqueRepo):liste),
+          controller.text.trim().isEmpty
+              ? ListOfResults([...ref.watch(listCantiqueRepo)]..sort((a, b) => a.numero.compareTo(b.numero)))
+              : liste.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text("Aucun cantique trouvé pour « ${controller.text.trim()} »",
+                          textAlign: TextAlign.center),
+                    )
+                  : ListOfResults(liste),
         ],
       ),
     );
@@ -117,12 +125,8 @@ class _RechercheCantiqueState extends ConsumerState<RechercheCantique> {
       return;
     }
 
-    final suggestions = ref.read(listCantiqueRepo).where((cantique) {
-      final input = querry.trim().toLowerCase();
-      final cantiqueTitle = cantique.title.toLowerCase();
-      log(cantiqueTitle);
-      return cantiqueTitle.contains(input);
-    }).toList();
+    // Numéro, titre ou paroles ; « yewhe » trouve « Yẹwhe ».
+    final suggestions = searchCantiques(ref.read(listCantiqueRepo), querry);
 
     setState(() {
       liste = suggestions;
@@ -162,7 +166,7 @@ class _RechercheCantiqueState extends ConsumerState<RechercheCantique> {
                         backgroundColor: getBackCont(context),
                         radius: 15,
                         child: AppText(
-                          (data[index].id).toString(),
+                          (data[index].numero).toString(),
                           color: getWhite(context),
                           overflow: TextOverflow.ellipsis,
                         ),

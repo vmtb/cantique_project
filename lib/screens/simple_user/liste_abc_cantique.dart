@@ -124,7 +124,7 @@ class _ListeAbcCantiqueState extends ConsumerState<ListeAbcCantique> {
                                           getBackCont(context),
                                           radius: 15,
                                           child: AppText(
-                                            (values[index].id).toString(),
+                                            (values[index].numero).toString(),
                                             color: getWhite(context),
                                             overflow: TextOverflow.ellipsis,
                                           ),
