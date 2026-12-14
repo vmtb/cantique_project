@@ -31,14 +31,13 @@ class _ListeCantiqueState extends ConsumerState<ListeCantique> {
   @override
   void initState() {
     super.initState();
-
-    liste = ref.read(listCantiqueRepo);
   }
 
   List<CantiqueModel> liste = [];
 
   @override
   Widget build(BuildContext context) {
+    final all = ref.watch(listCantiqueRepo);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -95,12 +94,12 @@ class _ListeCantiqueState extends ConsumerState<ListeCantique> {
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async {
-                loadCantiques();
+                await loadCantiques();
               },
               child: ListView(
                 children: [
                   isLoading? const Center(child: CircularProgressIndicator()):
-                  ListOfResults(liste.isEmpty?ref.read(listCantiqueRepo):liste),
+                  ListOfResults(liste.isEmpty?all:liste),
                 ],
               ),
             ),
@@ -209,12 +208,15 @@ class _ListeCantiqueState extends ConsumerState<ListeCantique> {
       isLoading = true;
     });
 
-    var allCantique = await ref.read(CantiqueCrudController).geCantiques();
-    ref.read(listCantiqueRepo.notifier).state = allCantique;
-
-    setState(() {
-      isLoading = false;
-    });
+    try {
+      await ref.read(CantiqueCrudController).geCantiques(waitForServer: true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
   }
 
 

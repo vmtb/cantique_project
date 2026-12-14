@@ -1,3 +1,4 @@
+import 'package:cantique/controllers/Cantique_crudControlller.dart';
 import 'package:cantique/components/app_text.dart';
 import 'package:cantique/screens/simple_user/play_music.dart';
 import 'package:cantique/utils/app_func.dart';
@@ -24,6 +25,7 @@ class _ListeLikedCantiqueState extends ConsumerState<ListeLikedCantique> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(listCantiqueRepo, (_, __) => getCantiqueFavList());
     return Scaffold(
       appBar: AppBar(
           title: const Text("Cantiques Favoris"),
@@ -36,7 +38,7 @@ class _ListeLikedCantiqueState extends ConsumerState<ListeLikedCantique> {
           )),
       body: RefreshIndicator(
         onRefresh: ()async {
-          ref.read(CantiqueCrudController).geCantiques();
+          await ref.read(CantiqueCrudController).geCantiques(waitForServer: true);
         },
         child: ListView(
           children: [
@@ -143,6 +145,7 @@ class _ListeLikedCantiqueState extends ConsumerState<ListeLikedCantique> {
       isLoading = true;
     });
     datas = await ref.read(CantiqueCrudController).getFavoriteCantique();
+    if (!mounted) return;
     setState(() {
       isLoading = false;
     });

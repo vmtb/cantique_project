@@ -1,3 +1,4 @@
+import 'package:cantique/offline/download_banner.dart';
 import 'package:cantique/components/app_button.dart';
 import 'package:cantique/controllers/settings_controller.dart';
 import 'package:cantique/screens/simple_user/liste_abc_cantique.dart';
@@ -77,6 +78,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              const DownloadBanner(),
               const SizedBox(
                 height: 50,
               ),
@@ -309,10 +311,11 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Future<void> checkLoginAndStat() async {
-    await ref.read(statController).getMyStat();
-
-    var allCantique = await ref.read(CantiqueCrudController).geCantiques();
-    ref.read(listCantiqueRepo.notifier).state = allCantique;
-    ref.read(statController).updateStat(0, 1);
+    // Cantiques d'abord (copie locale, puis serveur en silence) ; les statistiques ne bloquent jamais.
+    await ref.read(CantiqueCrudController).geCantiques();
+    Future(() async {
+      await ref.read(statController).getMyStat();
+      await ref.read(statController).updateStat(0, 1);
+    }).catchError((e) => log(e));
   }
 }

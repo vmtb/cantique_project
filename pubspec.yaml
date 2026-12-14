@@ -6,14 +6,14 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.0+1
 
 environment:
-  sdk: ">=2.15.0-69.2.beta <3.0.0"
+  sdk: ">=2.15.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
 
 
-  cupertino_icons: ^1.0.2
+  cupertino_icons: ^2.0.0
   flutter_riverpod:
   cloud_firestore:
   firebase_core:
@@ -22,12 +22,12 @@ dependencies:
   form_validator:
   timer_controller:
   shared_preferences:
-  flutter_flushbar:
+  another_flushbar:
   enum_to_string:
   uuid:
   google_fonts:
   cached_network_image:
-  audioplayers: ^0.20.1
+  audioplayers:
   dio:
   path_provider: ^2.0.2
 
@@ -37,8 +37,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
 
-  flutter_lints: ^1.0.0
-  flutter_launcher_icons: ^0.10.0
+  flutter_lints:
+  flutter_launcher_icons: ^0.14.4
   flutter_native_splash: ^2.2.11
 
 flutter_icons:
@@ -59,3 +59,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+    - assets/data/

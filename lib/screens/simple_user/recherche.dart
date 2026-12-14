@@ -32,7 +32,6 @@ class _RechercheCantiqueState extends ConsumerState<RechercheCantique> {
   @override
   void initState() {
     super.initState();
-    liste = ref.read(listCantiqueRepo);
   }
 
   List<CantiqueModel> liste = [];
@@ -93,7 +92,7 @@ class _RechercheCantiqueState extends ConsumerState<RechercheCantique> {
           ),
 
           isLoading? const CircularProgressIndicator():
-          ListOfResults(liste.isEmpty?ref.read(listCantiqueRepo):liste),
+          ListOfResults(liste.isEmpty?ref.watch(listCantiqueRepo):liste),
         ],
       ),
     );

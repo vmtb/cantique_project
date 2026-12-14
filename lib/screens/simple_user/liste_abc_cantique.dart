@@ -1,3 +1,4 @@
+import 'package:cantique/controllers/Cantique_crudControlller.dart';
 import 'package:cantique/components/app_text.dart';
 import 'package:cantique/models/cantique.dart';
 import 'package:cantique/screens/simple_user/play_music.dart';
@@ -31,7 +32,7 @@ class _ListeAbcCantiqueState extends ConsumerState<ListeAbcCantique> {
 
   @override
   Widget build(BuildContext context) {
-    //ref.refresh(fetchCantiqueByCategorie);
+    ref.listen(listCantiqueRepo, (_, __) => loadCantiqueABC());
     return Scaffold(
       appBar: AppBar(
         title: Text(StringData.tableAlpha),
@@ -170,6 +171,7 @@ class _ListeAbcCantiqueState extends ConsumerState<ListeAbcCantique> {
   bool isLoading = true;
   Future<void> loadCantiqueABC() async {
     datas = await ref.read(CantiqueCrudController).getAbcCantique();
+    if (!mounted) return;
     setState(() {
       isLoading = false;
     });

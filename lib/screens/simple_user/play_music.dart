@@ -1,22 +1,24 @@
-import 'dart:io';
+import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:dio/dio.dart';
 import 'package:cantique/components/app_text.dart';
 import 'package:cantique/controllers/Cantique_crudControlller.dart';
 import 'package:cantique/controllers/settings_controller.dart';
-import 'package:cantique/models/cantique.dart';
 import 'package:cantique/models/cantique_model.dart';
 import 'package:cantique/utils/app_const.dart';
 import 'package:cantique/utils/app_func.dart';
 import 'package:cantique/utils/app_styles.dart';
 import 'package:cantique/utils/providers.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
 
-import '../../models/couplet_model.dart';
+import '../../offline/audio_badge.dart';
+import '../../offline/audio_labels.dart';
+import '../../utils/couplet_labels.dart';
+import '../../offline/offline_providers.dart';
+
 
 class PlayMusics extends ConsumerStatefulWidget {
   PlayMusics({Key? key, required this.cantique}) : super(key: key);
@@ -34,15 +36,20 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
   bool isPlaying = false;
   Duration duration = Duration.zero;
   Duration position = Duration.zero;
-  bool isDownloading = false;
+  final List<StreamSubscription> _audioSubs = [];
+  int? _audioLoadedFor;
+  bool _sourceReady = false;
+  bool _sourceIsLocal = false;
 
-  List<Couplet> listWithOUtRefrain = [];
   final TransformationController _controller1 = TransformationController();
 
   @override
   void dispose() {
     controller.dispose();
     _controller1.dispose();
+    for (final sub in _audioSubs) {
+      sub.cancel();
+    }
     audiPlayer.dispose();
     super.dispose();
   }
@@ -51,42 +58,88 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
   void initState() {
     super.initState();
 
-    try {
-      listWithOUtRefrain  =  widget.cantique.couplets!.where((e)=>e.refrain!=1).toList();
-    } catch (e) {
-      print(e);
-    }
     setDernierQuantique();
     checkMyFavorite();
+
+    _audioSubs.add(audiPlayer.onPlayerStateChanged.listen((event) {
+      if (!mounted) return;
+      setState(() {
+        isPlaying = event == PlayerState.playing;
+      });
+    }));
+    _audioSubs.add(audiPlayer.onDurationChanged.listen((event) {
+      if (!mounted) return;
+      setState(() {
+        duration = event;
+      });
+    }));
+    _audioSubs.add(audiPlayer.onPositionChanged.listen((event) {
+      if (!mounted) return;
+      setState(() {
+        position = event;
+      });
+    }));
   }
 
   double scale = 1;
 
+  /// Charge la source une seule fois par cantique : fichier local s'il existe, sinon flux en ligne.
   Future setAudio() async {
-    String url = widget.cantique.song_url;
-    await audiPlayer.setUrl(url, isLocal: !widget.cantique.song_url.contains("http"));
+    final offline = ref.read(offlineProvider);
+    final cantique = widget.cantique;
+    if (_audioLoadedFor == cantique.id) return;
+    final switching = _audioLoadedFor != null;
+    _audioLoadedFor = cantique.id;
+    if (switching) {
+      // Changement de cantique (suivant / précédent) : couper l'ancien audio et remettre le compteur à zéro.
+      position = Duration.zero;
+      duration = Duration.zero;
+      isPlaying = false;
+      await audiPlayer.stop();
+    }
+    _sourceReady = false;
+    _sourceIsLocal = false;
+    if (!offline.hasAudio(cantique)) return;
+    final local = offline.localAudioPath(cantique);
+    if (local == null) offline.prioritize(cantique);
+    try {
+      await audiPlayer.setSource(local != null ? DeviceFileSource(local) : UrlSource(cantique.song_url));
+      _sourceReady = true;
+      _sourceIsLocal = local != null;
+    } catch (e) {
+      // Sans Internet et sans fichier local : on réessaiera au moment d'appuyer sur lecture.
+      log("audio non chargé: $e");
+    }
+  }
 
-    audiPlayer.onPlayerStateChanged.listen((event) {
-      setState(() {
-        isPlaying = event == PlayerState.PLAYING;
-      });
-    });
-
-    audiPlayer.onDurationChanged.listen((event) {
-      setState(() {
-        duration = event;
-      });
-    });
-    audiPlayer.onAudioPositionChanged.listen((event) {
-      setState(() {
-        position = event;
-      });
-    });
+  /// Lecture : passe au fichier local s'il vient d'être téléchargé, sinon réessaie la source ;
+  /// prévient l'utilisateur si la musique n'est pas encore sur le téléphone et qu'il n'y a pas Internet.
+  Future<void> _play() async {
+    final local = ref.read(offlineProvider).localAudioPath(widget.cantique);
+    try {
+      if (local == null) {
+        // Le lecteur ne signale pas l'échec d'un flux sans Internet : on vérifie d'abord que le serveur répond.
+        await Dio(BaseOptions(connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 6)))
+            .head(widget.cantique.song_url);
+      }
+      if (local != null && !_sourceIsLocal) {
+        await audiPlayer.setSource(DeviceFileSource(local));
+        _sourceReady = true;
+        _sourceIsLocal = true;
+      } else if (!_sourceReady) {
+        await audiPlayer.setSource(UrlSource(widget.cantique.song_url));
+        _sourceReady = true;
+      }
+      await audiPlayer.resume();
+    } catch (e) {
+      _sourceReady = false;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(playUnavailableMessage)));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    bool isLocal = !widget.cantique.song_url.contains("http");
     widget.cantique.couplets!.sort((e,b)=>e.ordre.compareTo(b.ordre));
     setAudio();
     return Scaffold(
@@ -211,9 +264,8 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
             ),
             ...List.generate(widget.cantique.couplets!.length, (index) {
               var couplet = widget.cantique.couplets![index];
-              int i = listWithOUtRefrain.indexOf(couplet)+1;
-
-              String key = couplet.refrain==1 ? "Refrain" : i.toString();
+              // Recalculé à chaque affichage : reste juste après « suivant » / « précédent ».
+              String key = coupletLabels(widget.cantique.couplets!)[index];
               String content = couplet.contenu;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -240,9 +292,10 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
             const SizedBox(
               height: 20,
             ),
-            if (widget.cantique.song_url.isNotEmpty)
+            if (ref.read(offlineProvider).hasAudio(widget.cantique))
               Column(
                 children: [
+                  AudioOfflineBadge(cantique: widget.cantique),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Row(
@@ -273,7 +326,7 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
                       InkWell(
                         onTap: (() async {
                           if (!isPlaying) {
-                            await audiPlayer.resume();
+                            await _play();
                           }
                         }),
                         child: Container(
@@ -353,53 +406,6 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
                   const SizedBox(
                     height: 10,
                   ),
-                  // isLocal
-                  //     ? Row(
-                  //         children: const [
-                  //           Padding(
-                  //             padding: EdgeInsets.only(left: 20.0),
-                  //             child: AppText("Téléchargé "),
-                  //           ),
-                  //           Padding(
-                  //             padding: EdgeInsets.all(8.0),
-                  //             child: Icon(
-                  //               Icons.check_circle,
-                  //               color: Colors.green,
-                  //             ),
-                  //           ),
-                  //         ],
-                  //       )
-                  //     : GestureDetector(
-                  //         onTap: () async {
-                  //           setState(() {
-                  //             isDownloading = true;
-                  //           });
-                  //           await download().then((value) async {
-                  //             if (value != null) {
-                  //               StringData.cantiqueDowloaded = {widget.cantique.id.toString(): value.path};
-                  //               await ref.read(CantiqueCrudController).downloadCantique();
-                  //               ref.refresh(fetchAllTest);
-                  //
-                  //               setState(() {
-                  //                 isLocal = true;
-                  //                 isDownloading = false;
-                  //               });
-                  //             }
-                  //           });
-                  //         },
-                  //         child: Row(
-                  //           children: [
-                  //             const Padding(
-                  //               padding: EdgeInsets.only(left: 20.0),
-                  //               child: AppText("Télécharger ? "),
-                  //             ),
-                  //             Padding(
-                  //               padding: const EdgeInsets.all(8.0),
-                  //               child: isDownloading ? const CircularProgressIndicator() : const Icon(Icons.download),
-                  //             ),
-                  //           ],
-                  //         ),
-                  //       ),
                   const SizedBox(
                     height: 20,
                   ),
@@ -504,32 +510,6 @@ class _PlayMusicsState extends ConsumerState<PlayMusics> {
     }
 
     return {"Refrain": c[1]};
-  }
-
-  Future<File?> download() async {
-    log("start-------------->");
-    final appStorage = await getApplicationDocumentsDirectory();
-
-    log('${appStorage.path}/localMusiques${widget.cantique.id}.${widget.cantique.song_url.split("/").last}');
-
-    final file =
-        File('${appStorage.path}/localMusiques${widget.cantique.id}.${widget.cantique.song_url.split("/").last}');
-    try {
-      final response = await Dio().get(widget.cantique.song_url,
-          options: Options(
-            responseType: ResponseType.bytes,
-            followRedirects: false,
-            receiveTimeout: const Duration(seconds: 3),
-          ));
-
-      final raf = file.openSync(mode: FileMode.write);
-      raf.writeFromSync(response.data);
-      await raf.close();
-
-      return file;
-    } catch (e) {
-      return null;
-    }
   }
 
   bool isFavorite = false;

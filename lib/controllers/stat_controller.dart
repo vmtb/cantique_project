@@ -2,6 +2,7 @@ import 'package:cantique/models/statistique_model.dart';
 import 'package:cantique/utils/app_func.dart';
 import 'package:cantique/utils/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 import '../repositories/stat_repo.dart';
 StateProvider<Statistique> myStat  = StateProvider<Statistique>((ref) => Statistique.initial());

@@ -8,10 +8,11 @@ import 'package:cantique/utils/helper_preferences.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/cantique_model.dart';
-import '../repositories/cantique_repo.dart';
+import '../offline/offline_providers.dart';
 import '../utils/providers.dart';
 
 
@@ -252,10 +253,15 @@ class CantiqueController {
     }
   }
 
-  Future<List<CantiqueModel>> geCantiques() async {
-    var list =  (await ref.read(cantiqueRepo).getWhere({"active": 1})).data;
-    log("list $list");
-    ref.read(listCantiqueRepo.notifier).state = list;
-    return list;
+  /// Copie locale d'abord, puis mise à jour silencieuse depuis le serveur.
+  /// [waitForServer] : attendre la réponse du serveur (tirer pour rafraîchir).
+  Future<List<CantiqueModel>> geCantiques({bool waitForServer = false}) async {
+    final offline = ref.read(offlineProvider);
+    await offline.ensureLoaded();
+    final pending = offline.sync();
+    if (waitForServer) {
+      await pending.timeout(const Duration(seconds: 20), onTimeout: () => false);
+    }
+    return ref.read(listCantiqueRepo);
   }
 }
