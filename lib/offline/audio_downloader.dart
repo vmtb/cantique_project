@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
-enum DownloadPhase { idle, downloading, paused, finished }
+/// incomplete : la file est vide mais des musiques n'ont pas pu être téléchargées (à réessayer).
+enum DownloadPhase { idle, downloading, paused, finished, incomplete }
 
 class DownloadStatus {
   final int done;
@@ -83,6 +84,7 @@ class AudioDownloader {
   bool _downloadedAny = false;
   bool _disposed = false;
   Timer? _retry;
+  List<dynamic>? _lastRaw;
 
   Directory get _audioDir => Directory('${dir.path}/audios');
 
@@ -92,6 +94,7 @@ class AudioDownloader {
 
   void start(List<dynamic> raw) {
     if (_disposed) return;
+    _lastRaw = raw;
     _retry?.cancel();
     _audioDir.createSync(recursive: true);
     final jobs = <_Job>[];
@@ -109,6 +112,14 @@ class AudioDownloader {
     }
     _emit(DownloadPhase.downloading);
     if (!_running) _run();
+  }
+
+  /// Relance tout de suite (bouton « Reprendre ») : sans attendre la prochaine tentative automatique,
+  /// et en réessayant aussi les fichiers abandonnés.
+  void retryNow() {
+    final raw = _lastRaw;
+    if (_disposed || _running || raw == null) return;
+    start(raw);
   }
 
   void prioritize(String fileName) {
@@ -170,7 +181,9 @@ class AudioDownloader {
     _running = false;
     if (!_disposed && _queue.isEmpty) {
       final allLocal = _done >= _total;
-      _emit(_downloadedAny && allLocal ? DownloadPhase.finished : DownloadPhase.idle);
+      _emit(!allLocal
+          ? DownloadPhase.incomplete
+          : (_downloadedAny ? DownloadPhase.finished : DownloadPhase.idle));
     }
   }
 

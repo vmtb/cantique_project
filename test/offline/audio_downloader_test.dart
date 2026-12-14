@@ -129,12 +129,56 @@ void main() {
   test('permanent failure skips the file and the rest still downloads', () async {
     failAlways = {'${host}storage/a.mp3'};
     dl.start(raw);
-    await pumpUntil(() => states.isNotEmpty && states.last.phase == DownloadPhase.idle && fetched.length >= 2);
+    await pumpUntil(() => states.isNotEmpty && states.last.phase == DownloadPhase.incomplete && fetched.length >= 2);
     await Future.delayed(const Duration(milliseconds: 50));
     expect(audio('b.mp3').existsSync(), true);
     expect(fetched.where((u) => u == '${host}storage/a.mp3').length, 1);
     expect(states.any((s) => s.phase == DownloadPhase.paused), false);
-    expect(states.last, const DownloadStatus(1, 2, DownloadPhase.idle));
+    expect(states.last, const DownloadStatus(1, 2, DownloadPhase.incomplete));
+  });
+
+  test('retryNow relance tout de suite un téléchargement en pause', () async {
+    dl.dispose();
+    var offline = true;
+    dl = AudioDownloader(
+      dir: dir,
+      host: host,
+      retryDelay: const Duration(hours: 1),
+      onStatus: states.add,
+      fetch: (url, savePath) async {
+        fetched.add(url);
+        if (offline) throw Exception('offline');
+        File(savePath).writeAsStringSync('x');
+      },
+    );
+    dl.start(raw);
+    await pumpUntil(() => states.isNotEmpty && states.last.phase == DownloadPhase.paused);
+    offline = false;
+    dl.retryNow();
+    await pumpUntil(() => states.last.phase == DownloadPhase.finished);
+    expect(states.last.done, 2);
+  });
+
+  test('retryNow réessaie les fichiers abandonnés', () async {
+    failAlways = {'${host}storage/a.mp3'};
+    dl.start(raw);
+    await pumpUntil(() => states.isNotEmpty && states.last.phase == DownloadPhase.incomplete);
+    failAlways = {};
+    dl.retryNow();
+    await pumpUntil(() => states.last.phase == DownloadPhase.finished);
+    expect(audio('a.mp3').existsSync(), true);
+    expect(states.last.done, 2);
+  });
+
+  test('retryNow sans rien à faire ne relance rien', () async {
+    Directory('${dir.path}/audios').createSync(recursive: true);
+    audio('a.mp3').writeAsStringSync('x');
+    audio('b.mp3').writeAsStringSync('x');
+    dl.start(raw);
+    dl.retryNow();
+    await Future.delayed(const Duration(milliseconds: 30));
+    expect(fetched, isEmpty);
+    expect(states.last.phase, DownloadPhase.idle);
   });
 
   group('checkDownloadedAudio', () {

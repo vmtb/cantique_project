@@ -10,6 +10,7 @@ String audioBadgeLabel({required bool isLocal, required DownloadStatus status}) 
       return 'Musique pas encore téléchargée : le téléchargement reprendra avec Internet';
     case DownloadPhase.idle:
     case DownloadPhase.finished:
+    case DownloadPhase.incomplete:
       return 'Musique pas encore téléchargée : écoute possible avec Internet';
   }
 }
@@ -21,9 +22,23 @@ String bannerLabel(DownloadPhase phase) {
       return 'Téléchargement des musiques en pause : il reprendra avec Internet';
     case DownloadPhase.finished:
       return 'Toutes les musiques sont téléchargées : écoute possible sans Internet';
+    case DownloadPhase.incomplete:
+      return 'Certaines musiques n\'ont pas pu être téléchargées';
     case DownloadPhase.downloading:
     case DownloadPhase.idle:
       return 'Téléchargement des musiques pour les écouter sans Internet. Gardez l\'application ouverte.';
+  }
+}
+
+/// Bouton du bandeau pour relancer sans attendre (null : pas de bouton).
+String? bannerAction(DownloadPhase phase) {
+  switch (phase) {
+    case DownloadPhase.paused:
+      return 'Reprendre';
+    case DownloadPhase.incomplete:
+      return 'Réessayer';
+    default:
+      return null;
   }
 }
 

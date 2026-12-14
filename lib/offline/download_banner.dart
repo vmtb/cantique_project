@@ -61,10 +61,12 @@ class _DownloadBannerState extends ConsumerState<DownloadBanner> {
         break;
       case DownloadPhase.downloading:
       case DownloadPhase.paused:
-        final paused = status.phase == DownloadPhase.paused;
+      case DownloadPhase.incomplete:
+        final paused = status.phase != DownloadPhase.downloading;
+        final action = bannerAction(status.phase);
         content = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(paused ? Icons.wifi_off : Icons.download_rounded, color: fg, size: 20),
+            Icon(status.phase == DownloadPhase.incomplete ? Icons.error_outline : (paused ? Icons.wifi_off : Icons.download_rounded), color: fg, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -74,6 +76,15 @@ class _DownloadBannerState extends ConsumerState<DownloadBanner> {
             ),
             Text("${status.done}/${status.total} musiques", style: TextStyle(color: fg, fontWeight: FontWeight.bold)),
           ]),
+          if (action != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => ref.read(offlineProvider).retryDownloads(),
+                icon: Icon(Icons.refresh, color: fg, size: 18),
+                label: Text(action, style: TextStyle(color: fg, fontWeight: FontWeight.bold)),
+              ),
+            ),
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),

@@ -40,8 +40,15 @@ bool isValidCantiqueList(dynamic body) {
   }
 }
 
-bool _isPermanentAudioError(Object error) =>
-    (error is DioException && error.response != null) || (error is InvalidAudioException && error.permanent);
+/// Abandon (jusqu'au prochain essai) seulement si le fichier n'existe pas sur le serveur ou n'est pas un audio.
+/// Coupure réseau, serveur momentanément indisponible : on réessaie.
+bool isPermanentAudioError(Object error) {
+  if (error is DioException) {
+    final code = error.response?.statusCode;
+    return code == 404 || code == 410;
+  }
+  return error is InvalidAudioException && error.permanent;
+}
 
 class OfflineService {
   OfflineService(this.ref);
@@ -64,7 +71,7 @@ class OfflineService {
     _downloader = AudioDownloader(
       dir: audioBase,
       host: Urls.IHOST,
-      isPermanent: _isPermanentAudioError,
+      isPermanent: isPermanentAudioError,
       fetch: (url, savePath) async {
         final res = await audioDio.download(url, savePath);
         checkDownloadedAudio(
@@ -104,6 +111,9 @@ class OfflineService {
   }
 
   bool hasAudio(CantiqueModel c) => cantiqueHasAudio(c);
+
+  /// Bouton « Reprendre » / « Réessayer » du bandeau.
+  void retryDownloads() => _downloader?.retryNow();
 
   String? localAudioPath(CantiqueModel c) {
     final dl = _downloader;
